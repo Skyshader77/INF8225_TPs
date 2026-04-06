@@ -1,7 +1,9 @@
 import gymnasium as gym
 import numpy as np
 
-GYM_ENV = 'HalfCheetah-v4'
+from src.sac_agent import SACAgent
+
+GYM_ENV = 'HalfCheetah-v5'
 NUM_EPISODES = 0 #10_000
 LOG_FREQ = 100
 SAVE = False
@@ -9,7 +11,7 @@ MODEL_PATH = 'todo'
 
 env = gym.make(GYM_ENV)
 
-algo = None
+algo = SACAgent()
 
 observation_dim = env.observation_space.shape[0]
 action_dim = env.action_space.shape[0]

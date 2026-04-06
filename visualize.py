@@ -1,13 +1,15 @@
 import gymnasium as gym
 import time
 
+from src.sac_agent import SACAgent
+
 MODEL_PATH = 'todo'
-GYM_ENV = 'HalfCheetah-v4'
+GYM_ENV = 'HalfCheetah-v5'
 NUM_EPISODES = 0 #5
 LOG_FREQ = 100
 
-algo = None
-# algo.eval() # turns off training
+algo = SACAgent(MODEL_PATH)
+algo.eval() # turns off training
 
 env = gym.make(GYM_ENV, render_mode="human")
 
