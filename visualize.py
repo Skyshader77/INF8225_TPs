@@ -1,26 +1,29 @@
+import yaml
 import argparse
 import gymnasium as gym
 import time
 
 from src.sac_agent import SACAgent
 
-MODEL_PATH = 'models/abc/'
-GYM_ENV = 'InvertedDoublePendulum-v5'
-NUM_EPISODES = 100 #5
-LOG_FREQ = 100
+parser = argparse.ArgumentParser(description="Visualization script for SAC with Mujoco")
 
-parser = argparse.ArgumentParser(description="Training script for SAC with Mujoco")
-
-parser.add_argument("--model", type=str, required=True, help="Name of the folder to load the model from (will be /models/MODEL)")
+parser.add_argument("--config", type=str, help="YAML config file (defaults to config.yaml)")
 args = parser.parse_args()
 
-algo = SACAgent(args.model)
+config_path = 'config.yaml'
+if args.config:
+    config_path = args.config
+
+with open(config_path, 'r') as f:
+    config = yaml.safe_load(f)
+
+algo = SACAgent(config['model_name'])
 algo.eval() # turns off training
 
-env = gym.make(GYM_ENV, render_mode="human")
+env = gym.make(config['env'], render_mode="human")
 
 
-for episode in range(NUM_EPISODES):
+for episode in range(config['visualize_episodes']):
     obs, _ = env.reset()
     episode_reward = 0
     done = False

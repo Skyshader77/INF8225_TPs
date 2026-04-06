@@ -1,0 +1,10 @@
+env: 'HalfCheetah-v5'
+model_name: 'cheetah_v0'
+
+# Training params
+train_episodes: 0 #10000
+log_frequency: 100
+save: False
+
+# Eval params
+visualize_episodes: 100
