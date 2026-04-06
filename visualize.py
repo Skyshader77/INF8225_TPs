@@ -1,14 +1,20 @@
+import argparse
 import gymnasium as gym
 import time
 
 from src.sac_agent import SACAgent
 
-MODEL_PATH = 'todo'
-GYM_ENV = 'HalfCheetah-v5'
-NUM_EPISODES = 0 #5
+MODEL_PATH = 'models/abc/'
+GYM_ENV = 'InvertedDoublePendulum-v5'
+NUM_EPISODES = 100 #5
 LOG_FREQ = 100
 
-algo = SACAgent(MODEL_PATH)
+parser = argparse.ArgumentParser(description="Training script for SAC with Mujoco")
+
+parser.add_argument("--model", type=str, required=True, help="Name of the folder to load the model from (will be /models/MODEL)")
+args = parser.parse_args()
+
+algo = SACAgent(args.model)
 algo.eval() # turns off training
 
 env = gym.make(GYM_ENV, render_mode="human")
@@ -20,7 +26,8 @@ for episode in range(NUM_EPISODES):
     done = False
 
     while not done:
-        action = algo.select_action(obs, deterministic=True)
+        #action = algo.select_action(obs, deterministic=True)
+        action = env.action_space.sample()
 
         obs, reward, terminated, truncated, _ = env.step(action)
         done = terminated or truncated

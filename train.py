@@ -1,3 +1,4 @@
+import argparse
 import gymnasium as gym
 import numpy as np
 
@@ -7,9 +8,19 @@ GYM_ENV = 'HalfCheetah-v5'
 NUM_EPISODES = 0 #10_000
 LOG_FREQ = 100
 SAVE = False
-MODEL_PATH = 'todo'
+MODEL_PATH = 'models/cheetah_v0'
 
-env = gym.make(GYM_ENV)
+parser = argparse.ArgumentParser(description="Training script for SAC with Mujoco")
+
+parser.add_argument("--env", type=str, help="Mujoco-gym environment to train on")
+parser.add_argument("--save_loc", type=str, help="Name of the folder to save the model to (will be in /models/SAVE_LOC)")
+args = parser.parse_args()
+
+env_name = GYM_ENV
+if args.env:
+    env_name = args.env
+
+env = gym.make(env_name)
 
 algo = SACAgent()
 
