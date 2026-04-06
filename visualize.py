@@ -17,7 +17,7 @@ if args.config:
 with open(config_path, 'r') as f:
     config = yaml.safe_load(f)
 
-algo = SACAgent(config['model_name'])
+algo = SACAgent()
 algo.eval() # turns off training
 
 env = gym.make(config['env'], render_mode="human")

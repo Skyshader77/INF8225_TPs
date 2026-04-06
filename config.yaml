@@ -1,9 +1,13 @@
-env: 'HalfCheetah-v5'
+env: 'InvertedDoublePendulum-v5'
 model_name: 'cheetah_v0'
 
+# Model params
+hidden_size: 64
+
 # Training params
-train_episodes: 0 #10000
-log_frequency: 100
+train_episodes: 1000
+batch_size: 256
+console_log_frequency: 10
 save: False
 
 # Eval params
