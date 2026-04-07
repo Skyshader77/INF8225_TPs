@@ -2,6 +2,7 @@ import yaml
 import argparse
 import gymnasium as gym
 import numpy as np
+from pathlib import Path
 
 from src.sac_agent import SACAgent
 from src.logger import Logger
@@ -32,9 +33,13 @@ algo = SACAgent(observation_dim, action_dim,
                 config['gamma'],
                 config['tau'],
                 config['alpha'],
+                config['min_alpha'],
                 config['auto_entropy'],
                 config['device'],
             )
+
+if config['resume_training'] and Path(f'models/{config['model_name']}.pt').is_file():
+    algo.load(f'models/{config['model_name']}.pt')
 
 step = 0
 

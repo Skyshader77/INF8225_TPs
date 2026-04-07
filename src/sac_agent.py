@@ -2,8 +2,7 @@ import torch
 import torch.optim as optim
 import torch.nn.functional as F
 import numpy as np
-import os
-import json
+import math
 
 from src.actor import Actor
 from src.critic import Critic
@@ -17,6 +16,7 @@ class SACAgent:
                  gamma: float = 0.99,
                  tau: float = 0.005,
                  alpha: float = 0.2,
+                 min_alpha: float = 0.08,
                  auto_entropy: bool = True,
                  device: str = None):
 
@@ -41,10 +41,12 @@ class SACAgent:
         self.actor_opt = optim.Adam(self.actor.parameters(), lr=lr)
         self.critic_opt = optim.Adam(self.critic.parameters(), lr=lr)
 
+        self.min_alpha = min_alpha
+
         if self.auto_entropy:
-            self.target_entropy = -float(action_size)
+            self.target_entropy = -float(action_size) * 0.5
             self.log_alpha = torch.zeros(1, requires_grad=True, device=self.device)
-            self.alpha_opt = optim.Adam([self.log_alpha], lr=lr)
+            self.alpha_opt = optim.Adam([self.log_alpha], lr=lr / 2)
             self.alpha = self.log_alpha.exp().item()
         else:
             self.alpha = alpha
@@ -105,7 +107,7 @@ class SACAgent:
             self.alpha_opt.zero_grad()
             alpha_loss.backward()
             self.alpha_opt.step()
-            self.alpha = self.log_alpha.exp().item()
+            self.alpha = max(self.log_alpha.exp().item(), self.min_alpha)
 
         for param, target_param in zip(
             self.critic.parameters(), self.critic_target.parameters()
@@ -123,8 +125,18 @@ class SACAgent:
 
 
     def save(self, path: str):
-        torch.save(self.actor.state_dict(), path)
+        torch.save({
+            'actor': self.actor.state_dict(),
+            'critic': self.critic.state_dict(),
+            'critic_target': self.critic_target.state_dict(),
+            'actor_opt': self.actor_opt.state_dict(),
+            'critic_opt': self.critic_opt.state_dict(),
+        }, path)
 
     def load(self, path: str):
-        self.actor.load_state_dict(torch.load(path))
-        self.eval()
+        ckpt = torch.load(path, map_location=self.device)
+        self.actor.load_state_dict(ckpt['actor'])
+        self.critic.load_state_dict(ckpt['critic'])
+        self.critic_target.load_state_dict(ckpt['critic_target'])
+        self.actor_opt.load_state_dict(ckpt['actor_opt'])
+        self.critic_opt.load_state_dict(ckpt['critic_opt'])

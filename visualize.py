@@ -28,11 +28,13 @@ algo = SACAgent(observation_dim, action_dim,
                 config['gamma'],
                 config['tau'],
                 config['alpha'],
+                config['min_alpha'],
                 config['auto_entropy'],
                 config['device'],
             )
 
 algo.load(f'models/{config['model_name']}.pt')
+algo.eval()
 
 for episode in range(config['visualize_episodes']):
     obs, _ = env.reset()
