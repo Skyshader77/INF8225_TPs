@@ -23,8 +23,17 @@ observation_dim = env.observation_space.shape[0]
 action_dim = env.action_space.shape[0]
 print(f"Obs: {observation_dim}, Act: {action_dim}")
 
-logger = Logger()
-algo = SACAgent(observation_dim, action_dim, config['hidden_size'])
+logger = Logger(f'runs/{config['model_name']}')
+algo = SACAgent(observation_dim, action_dim, 
+                config['hidden_size'],
+                config['lr'],
+                config['buffer_capacity'],
+                config['gamma'],
+                config['tau'],
+                config['alpha'],
+                config['auto_entropy'],
+                config['device'],
+            )
 
 step = 0
 
@@ -59,5 +68,5 @@ for episode in range(config['train_episodes']):
 env.close()
 
 if config['save']:
-    algo.save(config['model_name'])
+    algo.save(f'models/{config['model_name']}.pt')
 

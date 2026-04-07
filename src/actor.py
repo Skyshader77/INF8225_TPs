@@ -3,6 +3,10 @@ import torch.nn as nn
 from torch.distributions import Normal
 
 class Actor(nn.Module):
+    LOG_HEAD_MIN = -20
+    LOG_HEAD_MAX = 20
+    EPSILON = 1e-6
+    
     def __init__(self, obs_size: int, action_size: int, hidden_size: int = 256):
         super().__init__()
         self.net = nn.Sequential(
@@ -15,7 +19,7 @@ class Actor(nn.Module):
     def forward(self, obs: torch.Tensor):
         h = self.net(obs)
         mean = self.mean_head(h)
-        log_std = self.log_std_head(h).clamp(-20, 2)
+        log_std = self.log_std_head(h).clamp(self.LOG_HEAD_MIN, self.LOG_HEAD_MAX)
         return mean, log_std
 
     def sample(self, obs: torch.Tensor):
@@ -25,7 +29,7 @@ class Actor(nn.Module):
         x_t = dist.rsample()
         action = torch.tanh(x_t)
 
-        log_prob = dist.log_prob(x_t) - torch.log(1 - action.pow(2) + 1e-6)
+        log_prob = dist.log_prob(x_t) - torch.log(1 - action.pow(2) + self.EPSILON)
         log_prob = log_prob.sum(dim=-1, keepdim=True)
 
         deterministic_action = torch.tanh(mean)

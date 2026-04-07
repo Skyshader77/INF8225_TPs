@@ -17,11 +17,22 @@ if args.config:
 with open(config_path, 'r') as f:
     config = yaml.safe_load(f)
 
-algo = SACAgent()
-algo.eval() # turns off training
-
 env = gym.make(config['env'], render_mode="human")
+observation_dim = env.observation_space.shape[0]
+action_dim = env.action_space.shape[0]
 
+algo = SACAgent(observation_dim, action_dim, 
+                config['hidden_size'],
+                config['lr'],
+                config['buffer_capacity'],
+                config['gamma'],
+                config['tau'],
+                config['alpha'],
+                config['auto_entropy'],
+                config['device'],
+            )
+
+algo.load(f'models/{config['model_name']}.pt')
 
 for episode in range(config['visualize_episodes']):
     obs, _ = env.reset()
@@ -29,8 +40,7 @@ for episode in range(config['visualize_episodes']):
     done = False
 
     while not done:
-        #action = algo.select_action(obs, deterministic=True)
-        action = env.action_space.sample()
+        action = algo.select_action(obs)
 
         obs, reward, terminated, truncated, _ = env.step(action)
         done = terminated or truncated

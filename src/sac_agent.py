@@ -10,17 +10,22 @@ from src.critic import Critic
 from src.replay_buf import ReplayBuffer
 
 class SACAgent:
-    def __init__(self, obs_size: int, action_size: int, hidden_size: int = 256, device: str = None):
-        self.gamma = 0.99
-        self.tau = 0.005
-
-        lr = 3e-4
-        alpha = 0.2
-        buffer_capacity = 1_000_000
+    def __init__(self, obs_size: int, action_size: int, 
+                 hidden_size: int = 256, 
+                 lr: float = 3e-4,
+                 buffer_capacity: int = 1_000_000,
+                 gamma: float = 0.99,
+                 tau: float = 0.005,
+                 alpha: float = 0.2,
+                 auto_entropy: bool = True,
+                 device: str = None):
 
         self.obs_size = obs_size
         self.action_size = action_size
-        self.auto_entropy = True
+        self.gamma = gamma
+        self.tau = tau
+        self.auto_entropy = auto_entropy
+
         self._training = True
 
         self.device = torch.device(
@@ -46,9 +51,6 @@ class SACAgent:
 
         self.replay_buffer = ReplayBuffer(buffer_capacity)
 
-        # if path:
-        #     SACAgent._load_from_file(path)
-
     def eval(self):
         self._training = False
         self.actor.eval()
@@ -66,7 +68,7 @@ class SACAgent:
     def store(self, obs, action, reward, next_obs, done):
         self.replay_buffer.push(obs, action, reward, next_obs, done)
 
-    def update(self, batch_size=256):
+    def update(self, batch_size: int = 256):
         obs, actions, rewards, next_obs, dones = self.replay_buffer.sample(batch_size, self.device)
 
         with torch.no_grad():
@@ -114,32 +116,8 @@ class SACAgent:
 
 
     def save(self, path: str):
-        metadata = {
-            'env': 'TODO',
-            'reward': 0,
-            'hyperparams': 0
-        }
+        torch.save(self.actor.state_dict(), path)
 
-        path = f'models/{path}/'
-        meta_path = path + 'metadata.json'
-
-        with open(meta_path, 'w') as f:
-            json.dump(metadata, f, indent=2)
-
-    def _load_from_file(path):
-        path = f'models/{path}/'
-        meta_path = path + 'metadata.json'
-        if not os.path.exists(meta_path):
-            print(f"No model metadata found at {meta_path}.")
-            return
-
-        with open(meta_path) as f:
-            metadata = json.load(f)
-
-        weights_path = path + 'weights.dtfs'
-        if not os.path.exists(weights_path):
-            print(f"No model weights found at {weights_path}.")
-            return
-
-        #with open(weights_path) as f:
-        #    weights = json.load(f)
+    def load(self, path: str):
+        self.actor.load_state_dict(torch.load(path))
+        self.eval()
