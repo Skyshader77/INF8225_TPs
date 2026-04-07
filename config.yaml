@@ -12,8 +12,9 @@ auto_entropy: True
 device: cpu
 
 # Training params
-train_episodes: 100
+train_steps: 50_000
 batch_size: 256
+num_envs: 8
 console_log_frequency: 10
 save: True
 

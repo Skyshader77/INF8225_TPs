@@ -58,12 +58,19 @@ class SACAgent:
 
     @torch.no_grad()
     def select_action(self, obs: np.ndarray) -> np.ndarray:
-        obs_t = torch.FloatTensor(obs).unsqueeze(0).to(self.device) # need to remove unsqueeze to work with async envs
+        obs_t = torch.FloatTensor(obs).to(self.device)
+        if obs_t.dim() == 1:
+            obs_t = obs_t.unsqueeze(0)
+            batched = False
+        else:
+            batched = True
+
         if self._training:
             action, _, _ = self.actor.sample(obs_t)
         else:
             _, _, action = self.actor.sample(obs_t)
-        return action.squeeze(0).cpu().numpy()
+        action = action.cpu().numpy()
+        return action if batched else action.squeeze(0)
 
     def store(self, obs, action, reward, next_obs, done):
         self.replay_buffer.push(obs, action, reward, next_obs, done)
