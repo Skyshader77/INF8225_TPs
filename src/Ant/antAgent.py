@@ -40,7 +40,7 @@ for d in [TB_LOG_DIR, EVAL_LOG_DIR, PLOT_DIR]:
     os.makedirs(d, exist_ok=True)
 
 # ── Hyper-parameters ──────────────────────────────────────────────────────────
-TOTAL_TIMESTEPS = 300_000   # increase for better performance (e.g. 1_000_000)
+TOTAL_TIMESTEPS = 1_000_000   # increase for better performance (e.g. 1_000_000)
 EVAL_FREQ       = 10_000    # evaluate every N env steps
 N_EVAL_EPISODES = 5         # episodes per evaluation
 LOG_INTERVAL    = 4         # how often SB3 logs to stdout (in episodes)
@@ -171,7 +171,7 @@ def main():
         verbose=1,
         learning_rate=3e-4,
         buffer_size=1_000_000,
-        learning_starts=10_000,
+        learning_starts=25_000,
         batch_size=256,
         tau=0.005,
         gamma=0.99,
