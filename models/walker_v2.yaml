@@ -1,0 +1,24 @@
+env: 'Walker2d-v5'
+model_name: 'walker-v2'
+
+# Model params
+hidden_size: 128
+lr: 3.0e-4
+buffer_capacity: 1_000_000
+gamma: 0.99
+tau: 0.005
+alpha: 0.2
+min_alpha: 0.2
+auto_entropy: True
+device: cpu
+
+# Training params
+train_steps: 100_000
+batch_size: 256
+num_envs: 8
+console_log_frequency: 50
+resume_training: True
+save: True
+
+# Eval params
+visualize_episodes: 3

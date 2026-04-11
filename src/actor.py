@@ -1,5 +1,6 @@
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from torch.distributions import Normal
 
 class Actor(nn.Module):
@@ -16,6 +17,8 @@ class Actor(nn.Module):
         self.mean_head = nn.Linear(hidden_size, action_size)
         self.log_std_head = nn.Linear(hidden_size, action_size)
 
+        self.log_2 = torch.log(torch.tensor(2.0))
+
     def forward(self, obs: torch.Tensor):
         h = self.net(obs)
         mean = self.mean_head(h)
@@ -29,8 +32,12 @@ class Actor(nn.Module):
         x_t = dist.rsample()
         action = torch.tanh(x_t)
 
-        log_prob = dist.log_prob(x_t) - torch.log(1 - action.pow(2) + self.EPSILON)
+        log_prob = dist.log_prob(x_t)
         log_prob = log_prob.sum(dim=-1, keepdim=True)
+
+        log_prob -= (
+            2 * (self.log_2 - x_t - F.softplus(-2 * x_t))
+        ).sum(dim=-1, keepdim=True)
 
         deterministic_action = torch.tanh(mean)
         return action, log_prob, deterministic_action

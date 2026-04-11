@@ -64,7 +64,7 @@ for step in range(config['train_steps']):
         if terminated[i] or truncated[i]:
             logger.log_episode(episode_rewards[i], episode_lengths[i], episode)
             if episode % config['console_log_frequency'] == 0:
-                print(f"Episode {episode} | Reward: {episode_rewards[i]:.1f}")
+                print(f"Episode {episode} / {(100.0 * step / config['train_steps']):.1f}% | Reward: {episode_rewards[i]:.1f}")
             episode_rewards[i] = 0.0
             episode_lengths[i] = 0
             episode += 1

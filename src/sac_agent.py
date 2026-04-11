@@ -44,7 +44,7 @@ class SACAgent:
         self.min_alpha = min_alpha
 
         if self.auto_entropy:
-            self.target_entropy = -float(action_size) * 0.5
+            self.target_entropy = -float(action_size) * 2
             self.log_alpha = torch.zeros(1, requires_grad=True, device=self.device)
             self.alpha_opt = optim.Adam([self.log_alpha], lr=lr / 2)
             self.alpha = self.log_alpha.exp().item()
@@ -134,7 +134,7 @@ class SACAgent:
         }, path)
 
     def load(self, path: str):
-        ckpt = torch.load(path, map_location=self.device)
+        ckpt = torch.load(path, map_location=self.device, weights_only=False)
         self.actor.load_state_dict(ckpt['actor'])
         self.critic.load_state_dict(ckpt['critic'])
         self.critic_target.load_state_dict(ckpt['critic_target'])

@@ -33,6 +33,8 @@ algo = SACAgent(observation_dim, action_dim,
                 config['device'],
             )
 
+print(f'models/{config['model_name']}.pt')
+
 algo.load(f'models/{config['model_name']}.pt')
 algo.eval()
 

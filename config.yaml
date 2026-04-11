@@ -1,5 +1,5 @@
-env: 'HalfCheetah-v5'
-model_name: 'cheetah_v1'
+env: 'Hopper-v5'
+model_name: 'hopper_v0'
 
 # Model params
 hidden_size: 128
@@ -13,7 +13,7 @@ auto_entropy: True
 device: cpu
 
 # Training params
-train_steps: 100_000
+train_steps: 300_000
 batch_size: 256
 num_envs: 8
 console_log_frequency: 10
