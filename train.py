@@ -1,44 +1,81 @@
+import yaml
+import argparse
 import gymnasium as gym
 import numpy as np
+from pathlib import Path
 
 from src.sac_agent import SACAgent
+from src.logger import Logger
 
-GYM_ENV = 'HalfCheetah-v5'
-NUM_EPISODES = 0 #10_000
-LOG_FREQ = 100
-SAVE = False
-MODEL_PATH = 'todo'
+parser = argparse.ArgumentParser(description="Training script for SAC with Mujoco")
 
-env = gym.make(GYM_ENV)
+parser.add_argument("--config", type=str, help="YAML config file (defaults to config.yaml)")
+args = parser.parse_args()
 
-algo = SACAgent()
+config_path = 'config.yaml'
+if args.config:
+    config_path = args.config
 
-observation_dim = env.observation_space.shape[0]
-action_dim = env.action_space.shape[0]
+with open(config_path, 'r') as f:
+    config = yaml.safe_load(f)
+
+env = gym.make_vec(config['env'], num_envs=config['num_envs'], vectorization_mode='async')
+
+observation_dim = env.observation_space.shape[1]
+action_dim = env.action_space.shape[1]
 print(f"Obs: {observation_dim}, Act: {action_dim}")
 
-for episode in range(NUM_EPISODES):
-    obs, info = env.reset()
-    episode_reward = 0
-    done = False
+logger = Logger(f'runs/{config['model_name']}')
+algo = SACAgent(observation_dim, action_dim, 
+                config['hidden_size'],
+                config['lr'],
+                config['buffer_capacity'],
+                config['gamma'],
+                config['tau'],
+                config['alpha'],
+                config['min_alpha'],
+                config['auto_entropy'],
+                config['device'],
+            )
 
-    while not done:
-        action = algo.select_action(obs)
+if config['resume_training'] and Path(f'models/{config['model_name']}.pt').is_file():
+    algo.load(f'models/{config['model_name']}.pt')
 
-        next_obs, reward, terminated, truncated, info = env.step(action)
-        done = terminated or truncated
+step = 0
 
-        algo.store(obs, action, reward, next_obs, done)
-        algo.update()
 
-        obs = next_obs
-        episode_reward += reward
+obs, info = env.reset()
+episode_rewards = np.zeros(config['num_envs'])
+episode_lengths = np.zeros(config['num_envs'], dtype=int)
+episode = 0
 
-    if episode % LOG_FREQ == 0:
-        print(f"Episode {episode} | Reward: {episode_reward:.1f}")
+for step in range(config['train_steps']):
+    actions = algo.select_action(obs)
+    next_obs, rewards, terminated, truncated, info = env.step(actions)
+
+    for i in range(config['num_envs']):
+        algo.store(obs[i], actions[i], rewards[i], next_obs[i], terminated[i])
+
+    obs = next_obs
+    episode_rewards += rewards
+    episode_lengths += 1
+
+    for i in range(config['num_envs']):
+        if terminated[i] or truncated[i]:
+            logger.log_episode(episode_rewards[i], episode_lengths[i], episode)
+            if episode % config['console_log_frequency'] == 0:
+                print(f"Episode {episode} / {(100.0 * step / config['train_steps']):.1f}% | Reward: {episode_rewards[i]:.1f}")
+            episode_rewards[i] = 0.0
+            episode_lengths[i] = 0
+            episode += 1
+
+    if len(algo.replay_buffer) >= config['batch_size']:
+        losses = algo.update(batch_size=config['batch_size'])
+        logger.log_update(losses, step)
+
 
 env.close()
 
-if SAVE:
-    algo.save(MODEL_PATH)
+if config['save']:
+    algo.save(f'models/{config['model_name']}.pt')
 
