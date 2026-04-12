@@ -1,0 +1,20 @@
+[workspace]
+authors = ["uberbaal <anguyen2050813@gmail.com>"]
+channels = ["conda-forge"]
+name = "inf8225Project"
+platforms = ["linux-64"]
+version = "0.1.0"
+
+[tasks]
+
+[dependencies]
+mujoco = ">=3.6.0,<4"
+python = ">=3.13.12,<3.14"
+numpy = ">=2.4.3,<3"
+
+[pypi-dependencies]
+tensorboard = ">=2.20.0, <3"
+torch = ">=2.11.0, <3"
+stable-baselines3 = ">=2.8.0, <3"
+rl-zoo3 = ">=2.8.0, <3"
+imageio = ">=2.37.3, <3"
