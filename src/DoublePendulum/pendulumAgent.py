@@ -43,7 +43,7 @@ for d in [TB_LOG_DIR, EVAL_LOG_DIR, PLOT_DIR]:
     os.makedirs(d, exist_ok=True)
 
 # ── Hyper-parameters ──────────────────────────────────────────────────────────
-TOTAL_TIMESTEPS = 500_000     # InvertedDoublePendulum converges faster than Ant
+TOTAL_TIMESTEPS = 200_000     # InvertedDoublePendulum converges faster than Ant
 EVAL_FREQ       = 10_000      # evaluate every N env steps
 N_EVAL_EPISODES = 5           # episodes per evaluation
 LOG_INTERVAL    = 4           # how often SB3 logs to stdout (in episodes)

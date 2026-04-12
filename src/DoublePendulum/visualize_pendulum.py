@@ -52,17 +52,16 @@ PLOT_DIR         = "./logs/eval_plots"
 # ─────────────────────────────────────────────────────────────────────────────
 def extract_metrics(env, action, cumulative_reward):
     d    = env.unwrapped.data
-    qpos = d.qpos   # [cart_x, sin(θ1), sin(θ2), cos(θ1), cos(θ2)]
-    qvel = d.qvel   # [cart_vel, θ1_dot, θ2_dot]
+    qpos = d.qpos
+    qvel = d.qvel
 
     cart_pos      = float(qpos[0])
+    pole1_angle   = float(qpos[1] * 180 / np.pi)   # radians → degrees
+    pole2_angle   = float(qpos[2] * 180 / np.pi)
+
     cart_vel      = float(qvel[0])
     pole1_ang_vel = float(qvel[1])
     pole2_ang_vel = float(qvel[2])
-
-    # Recover angles from sin/cos
-    pole1_angle = float(np.arctan2(qpos[1], qpos[3]) * 180 / np.pi)
-    pole2_angle = float(np.arctan2(qpos[2], qpos[4]) * 180 / np.pi)
 
     action_mag = float(np.mean(np.abs(action)))
 
