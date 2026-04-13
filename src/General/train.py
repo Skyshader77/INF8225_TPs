@@ -96,22 +96,27 @@ def main():
     )
 
     # ── Model ─────────────────────────────────────────────────────────────────
-    model = SAC(
-        "MlpPolicy",
-        train_env,
-        verbose=1,
-        learning_rate=config['lr'],
-        buffer_size=1_000_000,
-        learning_starts=config['learning_start'],
-        batch_size=256,
-        tau=0.005,
-        gamma=0.99,
-        train_freq=(config['n_envs'], "step"),
-        gradient_steps=config['n_envs'],
-        ent_coef="auto",
-        target_entropy="auto",
-        policy_kwargs=dict(net_arch=[config['model_dim'],config['model_dim']]),
-    )
+    if config['retrain']:
+        print(f"Retraining from {model_path}")
+        model = SAC.load(model_path, env=train_env)
+    else:
+        print(f"Training from scratch")
+        model = SAC(
+            "MlpPolicy",
+            train_env,
+            verbose=1,
+            learning_rate=config['lr'],
+            buffer_size=1_000_000,
+            learning_starts=config['learning_start'],
+            batch_size=256,
+            tau=0.005,
+            gamma=0.99,
+            train_freq=(config['n_envs'], "step"),
+            gradient_steps=config['n_envs'],
+            ent_coef="auto",
+            target_entropy="auto",
+            policy_kwargs=dict(net_arch=[config['model_dim'],config['model_dim']]),
+        )
 
     # ── Training ──────────────────────────────────────────────────────────────
     model.learn(

@@ -1,0 +1,18 @@
+env: "Walker2d-v5"
+log_dir: "./walker_logs"
+
+total_timesteps: 500_000 # 1_500_000 total
+learning_start: 25_000
+n_envs: 6
+retrain: True
+eval_freq: 25_000
+n_eval_episodes: 3
+log_interval: 4
+
+model_dim: 256
+lr: 3.0e-4
+
+# Visualization params
+visualization_model_path: "./walker_logs/model.zip"
+fps: 60
+visualization_episodes: 10
