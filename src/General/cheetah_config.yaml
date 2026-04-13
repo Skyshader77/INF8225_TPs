@@ -1,5 +1,5 @@
 env: "HalfCheetah-v5"
-log_dir: "./cheetah-logs"
+log_dir: "./cheetah_logs"
 
 total_timesteps: 350_000
 learning_start: 25_000
