@@ -1,0 +1,15 @@
+env: "Ant-v5"
+log_dir: "./logs"
+total_timesteps: 1_000_000
+learning_start: 25_000
+n_envs: 6
+retrain: True
+eval_freq: 10_000
+n_eval_episodes: 5
+log_interval: 4
+model_dim: 256
+lr: 3.0e-4
+# Visualization params
+visualization_model_path: "./ant_logs/best_model.zip"
+fps: 60
+visualization_episodes: 3

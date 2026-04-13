@@ -1,9 +1,0 @@
-Sat Apr 11 21:06:56 2026
-WARNING: OpenGL error 0x502 in or before mjr_makeContext
-
-Sat Apr 11 21:07:27 2026
-WARNING: OpenGL error 0x502 in or before mjr_makeContext
-
-Sat Apr 11 21:08:47 2026
-WARNING: OpenGL error 0x502 in or before mjr_makeContext
-
