@@ -35,6 +35,8 @@ from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import SubprocVecEnv, DummyVecEnv, VecMonitor
 from stable_baselines3.her.her_replay_buffer import HerReplayBuffer
 from GraphPlotting.graphPlotting import TensorBoardEvalCallback, TrainRewardCallback, save_reward_plots
+from pusherRewardWrapper import PusherGoalWrapper
+
 
 # ── Directories ───────────────────────────────────────────────────────────────
 LOG_DIR      = "./logs"
@@ -42,6 +44,9 @@ TB_LOG_DIR   = os.path.join(LOG_DIR, "tensorboard")
 EVAL_LOG_DIR = os.path.join(LOG_DIR, "eval")
 PLOT_DIR     = os.path.join(LOG_DIR, "plots")
 MODEL_PATH   = os.path.join(LOG_DIR, "pusher_sac_her_model")
+GOAL_THRESHOLD = 0.05
+SPARSE_BONUS   = 0.0
+
 
 # ── Clear TensorBoard logs before each run ────────────────────────────────────
 if os.path.exists(TB_LOG_DIR):
@@ -53,8 +58,8 @@ for d in [TB_LOG_DIR, EVAL_LOG_DIR, PLOT_DIR]:
 
 # ── Hyper-parameters ──────────────────────────────────────────────────────────
 ENV_ID          = "Pusher-v5"
-N_ENVS          = 4
-TOTAL_TIMESTEPS = 500_000
+N_ENVS          = 8
+TOTAL_TIMESTEPS = 800_000
 EVAL_FREQ       = 10_000
 N_EVAL_EPISODES = 10
 LOG_INTERVAL    = 4
@@ -66,7 +71,7 @@ LEARNING_RATE   = 3e-4
 # destroying episodes before HER could resample their goals. A buffer of 1M
 # comfortably holds complete episodes throughout training.
 BUFFER_SIZE     = 1_000_000
-LEARNING_STARTS = 1000
+LEARNING_STARTS = 50000
 BATCH_SIZE      = 256
 TAU             = 0.005
 GAMMA           = 0.99
@@ -76,109 +81,6 @@ GRADIENT_STEPS  = N_ENVS
 # ── HER hyper-parameters ──────────────────────────────────────────────────────
 HER_N_SAMPLED_GOAL = 4
 HER_GOAL_STRATEGY  = "future"
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Goal-conditioned Pusher wrapper (required by HER)
-# ─────────────────────────────────────────────────────────────────────────────
-class PusherGoalWrapper(gym.Wrapper):
-    """
-    Converts Pusher-v5 into a GoalEnv-compatible environment for HER.
-
-    Goal definition
-    ---------------
-    achieved_goal : object xyz (3-D)
-    desired_goal  : target xyz (3-D)
-    reward        : dense – negative distance (closer ≡ higher reward).
-
-    Pusher-v5 observation layout
-    ----------------------------
-    [0:7]   joint qpos
-    [7:14]  joint qvel
-    [14:17] fingertip xyz
-    [17:20] object xyz   ← achieved goal
-    [20:23] target xyz   ← desired goal
-
-    FIX 1 — Shaping removed from step():
-    -------------------------------------
-    The original code applied a potential-based shaping bonus inside step(),
-    but compute_reward() (called by HerReplayBuffer during goal relabelling)
-    returned the plain -dist reward without any shaping.  This produced a
-    mixed buffer: real transitions carried shaping-inflated rewards while HER
-    virtual transitions carried pure dense rewards.  Sampling both in the same
-    batch gave the critic inconsistent targets and corrupted value estimates.
-
-    The fix is to remove the shaping bonus from step() entirely.  The dense
-    -dist reward is already a strong, continuous learning signal for Pusher —
-    no shaping is needed.  compute_reward() and step() now return identical
-    reward semantics, so every transition in the replay buffer is consistent
-    regardless of whether it came from a real rollout or HER relabelling.
-    """
-
-    OBJ_SLICE    = slice(17, 20)
-    TARGET_SLICE = slice(20, 23)
-
-    def __init__(self, env: gym.Env):
-        super().__init__(env)
-        # FIX 1: shaping_coef and gamma state removed — no shaping applied.
-
-        raw_obs_dim = env.observation_space.shape[0]
-        goal_dim    = 3
-
-        obs_low  = env.observation_space.low
-        obs_high = env.observation_space.high
-        goal_low  = np.full(goal_dim, -np.inf, dtype=np.float32)
-        goal_high = np.full(goal_dim,  np.inf, dtype=np.float32)
-
-        self.observation_space = spaces.Dict({
-            "observation":   spaces.Box(obs_low,  obs_high, dtype=np.float32),
-            "achieved_goal": spaces.Box(goal_low, goal_high, dtype=np.float32),
-            "desired_goal":  spaces.Box(goal_low, goal_high, dtype=np.float32),
-        })
-
-    # ------------------------------------------------------------------
-    def _split_obs(self, flat_obs: np.ndarray):
-        achieved = flat_obs[self.OBJ_SLICE].astype(np.float32)
-        desired  = flat_obs[self.TARGET_SLICE].astype(np.float32)
-        return flat_obs.astype(np.float32), achieved, desired
-
-    def _dict_obs(self, flat_obs: np.ndarray) -> dict:
-        obs, achieved, desired = self._split_obs(flat_obs)
-        return {"observation": obs, "achieved_goal": achieved, "desired_goal": desired}
-
-    # ------------------------------------------------------------------
-    def reset(self, **kwargs):
-        flat_obs, info = self.env.reset(**kwargs)
-        return self._dict_obs(flat_obs), info
-
-    def step(self, action):
-        flat_obs, base_reward, terminated, truncated, info = self.env.step(action)
-        obs, achieved, desired = self._split_obs(flat_obs)
-
-        # FIX 1: Return base_reward directly — no shaping bonus added.
-        # step() and compute_reward() now agree on reward semantics, so real
-        # and HER-relabelled transitions are consistent within each batch.
-        dict_obs = {"observation": obs, "achieved_goal": achieved, "desired_goal": desired}
-        return dict_obs, base_reward, terminated, truncated, info
-
-    # ------------------------------------------------------------------
-    def compute_reward(
-        self,
-        achieved_goal: np.ndarray,
-        desired_goal:  np.ndarray,
-        info:          dict,
-    ) -> np.ndarray:
-        """
-        Called by HerReplayBuffer when relabelling goals.
-        Returns dense reward: negative L2 distance (higher = closer to goal).
-        Handles batched inputs (2-D arrays).
-
-        This is now consistent with step(), which also returns base_reward
-        (Pusher-v5's native reward, which is itself distance-based).
-        """
-        dist = np.linalg.norm(achieved_goal - desired_goal, axis=-1)
-        return -dist
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Environment factories

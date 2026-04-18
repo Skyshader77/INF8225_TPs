@@ -26,6 +26,8 @@ import time
 import argparse
 import numpy as np
 import matplotlib
+
+from pusherRewardWrapper import PusherGoalWrapper
 matplotlib.use("TkAgg")          # interactive backend; try "Qt5Agg" if this fails
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
@@ -49,28 +51,20 @@ CONTROL_COST_WEIGHT  = 0.1
 # ─────────────────────────────────────────────────────────────────────────────
 # Metrics extraction  — uses the MuJoCo data struct directly
 # ─────────────────────────────────────────────────────────────────────────────
-def extract_metrics(env, action, reward, cumulative_reward):
+def extract_metrics(env, action, reward, cumulative_reward, last_dict_obs, last_info):
     """
-    Pull task-relevant quantities from the MuJoCo data struct.
-
-    Pusher-v5 observation layout (23-dim):
-      [0:7]   joint angles (7 DoF arm)
-      [7:14]  joint velocities
-      [14:17] fingertip position (x, y, z)
-      [17:20] object (cylinder) position
-      [20:23] goal position
+    Use the dict obs returned by PusherGoalWrapper instead of calling _get_obs().
     """
-    obs = env.unwrapped._get_obs()
-
-    fingertip_pos = obs[14:17].copy()
-    object_pos    = obs[17:20].copy()
-    goal_pos      = obs[20:23].copy()
+    obs32       = last_dict_obs["observation"]   # (23,) float32
+    fingertip_pos = obs32[14:17]
+    object_pos    = obs32[17:20]
+    goal_pos      = obs32[20:23]
 
     dist_tip_to_obj  = float(np.linalg.norm(fingertip_pos - object_pos))
     dist_obj_to_goal = float(np.linalg.norm(object_pos    - goal_pos))
 
-    action_mag  = float(np.mean(np.abs(action)))
-    ctrl_cost   = CONTROL_COST_WEIGHT * float(np.sum(np.square(action)))
+    action_mag = float(np.mean(np.abs(action)))
+    ctrl_cost  = CONTROL_COST_WEIGHT * float(np.sum(np.square(action)))
     dist_reward = -(DIST_REWARD_WEIGHT * dist_tip_to_obj
                     + DIST_REWARD_WEIGHT * dist_obj_to_goal)
 
@@ -88,7 +82,6 @@ def extract_metrics(env, action, reward, cumulative_reward):
         "goal_x":             float(goal_pos[0]),
         "goal_y":             float(goal_pos[1]),
     }
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Live plot setup
@@ -465,9 +458,10 @@ def run(model_path, fps, n_episodes):
     frame_duration = 1.0 / fps
 
     print(f"Loading model from: {model_path}")
-    model = SAC.load(model_path)
-    env   = gym.make(ENV_ID, render_mode="human")
-
+    base_env = gym.make(ENV_ID, render_mode="human")
+    env      = PusherGoalWrapper(base_env)
+    model    = SAC.load(model_path, env=env)
+    
     fig, axes, lines = make_dashboard()
 
     keys = [
@@ -498,7 +492,7 @@ def run(model_path, fps, n_episodes):
     PLOT_EVERY = 4
 
     for ep in range(n_episodes):
-        obs, _       = env.reset()
+        obs, info = env.reset()          # obs is now a dict
         total_reward = 0.0
         step         = 0
 
@@ -512,10 +506,12 @@ def run(model_path, fps, n_episodes):
 
             action, _ = model.predict(obs, deterministic=True)
             obs, reward, terminated, truncated, info = env.step(action)
+            # obs is a dict; reward already computed by wrapper
             total_reward += reward
             step += 1
 
-            m = extract_metrics(env, action, reward, total_reward)
+            # pass obs dict and info directly — no more _get_obs() call
+            m = extract_metrics(env, action, reward, total_reward, obs, info)
             for k in keys:
                 history[k].append(m[k])
                 full_history[k].append(m[k])
