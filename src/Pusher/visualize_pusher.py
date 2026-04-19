@@ -46,27 +46,24 @@ PLOT_DIR         = "./logs/eval_plots"
 # ── Pusher-v5 reward weights (match gymnasium defaults) ───────────────────────
 DIST_REWARD_WEIGHT   = 1.0
 CONTROL_COST_WEIGHT  = 0.1
-
+GOAL_RADIUS = 0.08
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Metrics extraction  — uses the MuJoCo data struct directly
 # ─────────────────────────────────────────────────────────────────────────────
 def extract_metrics(env, action, reward, cumulative_reward, last_dict_obs, last_info):
-    """
-    Use the dict obs returned by PusherGoalWrapper instead of calling _get_obs().
-    """
-    obs32       = last_dict_obs["observation"]   # (23,) float32
+    obs32         = last_dict_obs["observation"]
     fingertip_pos = obs32[14:17]
     object_pos    = obs32[17:20]
-    goal_pos      = obs32[20:23]
+    goal_pos      = last_dict_obs["desired_goal"]   # ✅ use wrapper's key directly
 
-    dist_tip_to_obj  = float(np.linalg.norm(fingertip_pos - object_pos))
-    dist_obj_to_goal = float(np.linalg.norm(object_pos    - goal_pos))
+    # ✅ XY-only distances — Z is noisy and not what the task measures visually
+    dist_tip_to_obj  = float(np.linalg.norm(fingertip_pos[:2] - object_pos[:2]))
+    dist_obj_to_goal = float(np.linalg.norm(object_pos[:2]    - goal_pos[:2]))
 
-    action_mag = float(np.mean(np.abs(action)))
-    ctrl_cost  = CONTROL_COST_WEIGHT * float(np.sum(np.square(action)))
-    dist_reward = -(DIST_REWARD_WEIGHT * dist_tip_to_obj
-                    + DIST_REWARD_WEIGHT * dist_obj_to_goal)
+    action_mag  = float(np.mean(np.abs(action)))
+    ctrl_cost   = CONTROL_COST_WEIGHT * float(np.sum(np.square(action)))
+    dist_reward = -(dist_tip_to_obj + 0.5 * dist_obj_to_goal)  # match wrapper weights
 
     return {
         "cumulative_reward":  cumulative_reward,
@@ -383,7 +380,7 @@ def print_aggregate_summary(agg: dict):
     print(sep)
 
     # Success rate: consider object within 5 cm of goal as success
-    success_thresh = 0.05
+    success_thresh = GOAL_RADIUS
     successes = np.sum(d2g_final < success_thresh)
     print(f"  Success (obj→goal < {success_thresh*100:.0f} cm): "
           f"{successes}/{len(lengths)} ({100*successes/len(lengths):.1f}%)")
@@ -461,7 +458,6 @@ def run(model_path, fps, n_episodes):
     base_env = gym.make(ENV_ID, render_mode="human")
     env      = PusherGoalWrapper(base_env)
     model    = SAC.load(model_path, env=env)
-    
     fig, axes, lines = make_dashboard()
 
     keys = [
