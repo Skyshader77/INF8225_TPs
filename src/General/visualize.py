@@ -12,13 +12,11 @@ from stable_baselines3 import SAC
 PLOT_WINDOW = 500
 PLOT_EVERY  = 60
 
-def extract_metrics(env, action, cumulative_reward):
-    d    = env.unwrapped.data
-    m    = env.unwrapped.model
+def extract_metrics_locomotion(env, action, cumulative_reward):
+    d = env.unwrapped.data
 
-    forward_vel = float(d.body("torso").cvel[3])
-    ctrl_cost   = float(np.sum(np.square(action)))
-
+    forward_vel  = float(d.body("torso").cvel[3])
+    ctrl_cost    = float(np.sum(np.square(action)))
     contact_cost = 0.0
     if d.cfrc_ext is not None and len(d.cfrc_ext) > 0:
         contact_cost = min(float(np.sum(np.square(d.cfrc_ext))), 1.0)
@@ -29,6 +27,45 @@ def extract_metrics(env, action, cumulative_reward):
         "ctrl_cost":    ctrl_cost,
         "contact_cost": contact_cost,
     }
+
+def extract_metrics_pendulum(env, action, cumulative_reward):
+    d = env.unwrapped.data
+
+    pole1_angle  = float(d.qpos[1])
+    pole2_angle  = float(d.qpos[2])
+    pole1_vel    = float(d.qvel[1])
+    pole2_vel    = float(d.qvel[2])
+    cart_pos     = float(d.qpos[0])
+    cart_vel     = float(d.qvel[0])
+    pole1_upright = float(np.cos(pole1_angle))   # 1.0 = perfectly upright
+    pole2_upright = float(np.cos(pole2_angle))
+    ctrl_cost    = float(np.sum(np.square(action)))
+
+    return {
+        "reward":         float(cumulative_reward),
+        "cart_pos":       cart_pos,
+        "cart_vel":       cart_vel,
+        "pole1_angle":    pole1_angle,
+        "pole2_angle":    pole2_angle,
+        "pole1_vel":      pole1_vel,
+        "pole2_vel":      pole2_vel,
+        "pole1_upright":  pole1_upright,
+        "pole2_upright":  pole2_upright,
+        "ctrl_cost":      ctrl_cost,
+    }
+
+_METRIC_REGISTRY = {
+    "pendulum": extract_metrics_pendulum,
+    "inverteddoublependulum": extract_metrics_pendulum,
+    "invertedpendulum": extract_metrics_pendulum,
+}
+
+def get_extractor(env_id: str):
+    key = env_id.lower().replace("-", "").replace("_", "")
+    for pattern, fn in _METRIC_REGISTRY.items():
+        if pattern in key:
+            return fn
+    return extract_metrics_locomotion
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Color palette — cycles automatically for any number of keys
@@ -54,48 +91,48 @@ def _style_ax(ax, title):
         spine.set_edgecolor("#333")
     ax.grid(True, color="#2a2d3a", linewidth=0.5)
 
-def make_dashboard(env_id: str):
-    fig, axes = plt.subplots(2, 2, figsize=(10, 6))
+def make_dashboard(env_id: str, metric_keys: list[str]):
+    n     = len(metric_keys)
+    ncols = 2
+    nrows = (n + 1) // ncols
+
+    fig, axes_grid = plt.subplots(nrows, ncols, figsize=(10, 3 * nrows))
     fig.patch.set_facecolor("#0f1117")
     fig.suptitle(f"{env_id} — Live Dashboard", color="white", fontsize=12)
 
-    panels = [
-        (0, 0, "Cumulative Reward",  "#4fc3f7"),
-        (0, 1, "Forward Velocity",   "#81c784"),
-        (1, 0, "Control Cost",       "#ef9a9a"),
-        (1, 1, "Contact Cost",       "#ffb74d"),
-    ]
-    lines = {}
-    for r, c, title, color in panels:
-        ax = axes[r, c]
+    axes_flat = np.array(axes_grid).flatten()
+    lines     = {}
+    colors    = [_color(i) for i in range(n)]
+
+    for i, key in enumerate(metric_keys):
+        ax = axes_flat[i]
         ax.set_facecolor("#1a1d27")
-        ax.set_title(title, color="white", fontsize=9)
+        ax.set_title(key, color="white", fontsize=9)
         ax.tick_params(colors="gray", labelsize=7)
         for spine in ax.spines.values():
             spine.set_edgecolor("#333")
         ax.grid(True, color="#2a2d3a", linewidth=0.5)
-        lines[title], = ax.plot([], [], color=color, lw=1.2)
+        lines[key], = ax.plot([], [], color=colors[i], lw=1.2)
+
+    for j in range(n, len(axes_flat)):
+        axes_flat[j].set_visible(False)
 
     plt.tight_layout()
     plt.ion()
     plt.show(block=False)
-    return fig, axes, lines
+    return fig, axes_grid, lines
 
 
 def update_dashboard(fig, axes, lines, history: dict, step: int):
-    mapping = {
-        "Cumulative Reward": "reward",
-        "Forward Velocity":  "forward_vel",
-        "Control Cost":      "ctrl_cost",
-        "Contact Cost":      "contact_cost",
-    }
     xs = np.arange(max(0, step - PLOT_WINDOW), step)
-    for title, key in mapping.items():
-        ydata = list(history[key])[-PLOT_WINDOW:]
-        lines[title].set_xdata(xs[-len(ydata):])
-        lines[title].set_ydata(ydata)
-        lines[title].axes.relim()
-        lines[title].axes.autoscale_view()
+    for key, line in lines.items():
+        ydata = [v for v in list(history[key])[-PLOT_WINDOW:] if v is not None]
+        if not ydata:
+            continue
+        line.set_xdata(xs[-len(ydata):])
+        line.set_ydata(ydata)
+        line.axes.relim()
+        line.axes.autoscale_view()
     fig.canvas.draw_idle()
     fig.canvas.flush_events()
 
@@ -220,14 +257,17 @@ def run(config):
     plot_dir       = os.path.join(config["log_dir"], "eval_plots")
 
     print(f"Loading model: {config['visualization_model_path']}")
-    model = SAC.load(config["visualization_model_path"])
-    env   = gym.make(env_id, render_mode="human")
+    model    = SAC.load(config["visualization_model_path"])
+    env      = gym.make(env_id, render_mode="human")
+    extract  = get_extractor(env_id)          # ← pick extractor by env name
 
-    # probe metric keys from a single reset
-    env.reset()
+    # probe keys from one dummy step
+    obs, _ = env.reset()
+    action, _ = model.predict(obs, deterministic=True)
+    env.step(action)
+    keys = list(extract(env, action, 0.0).keys())
 
-    fig, axes, lines  = make_dashboard(env_id)
-    keys              = ["reward", "forward_vel", "ctrl_cost", "contact_cost"]
+    fig, axes, lines  = make_dashboard(env_id, keys)
     history           = {k: deque(maxlen=PLOT_WINDOW) for k in keys}
     episode_histories = []
 
@@ -242,12 +282,12 @@ def run(config):
         while True:
             t0 = time.perf_counter()
 
-            action, _  = model.predict(obs, deterministic=True)
+            action, _ = model.predict(obs, deterministic=True)
             obs, reward, terminated, truncated, _ = env.step(action)
             total_reward += reward
             step         += 1
 
-            m = extract_metrics(env, action, total_reward)
+            m = extract(env, action, total_reward)   # ← use selected extractor
             for k in keys:
                 history[k].append(m[k])
                 full_history[k].append(m[k])
