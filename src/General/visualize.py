@@ -8,12 +8,17 @@ import matplotlib.gridspec as gridspec
 import gymnasium as gym
 import yaml
 from stable_baselines3 import SAC
+from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 PLOT_WINDOW = 500
 PLOT_EVERY  = 60
 
 def extract_metrics_locomotion(env, action, cumulative_reward):
-    d = env.unwrapped.data
+
+    env = env.venv.envs[0].unwrapped
+
+    d    = env.unwrapped.data
+    m    = env.unwrapped.model
 
     forward_vel  = float(d.body("torso").cvel[3])
     ctrl_cost    = float(np.sum(np.square(action)))
@@ -257,12 +262,15 @@ def run(config):
     plot_dir       = os.path.join(config["log_dir"], "eval_plots")
 
     print(f"Loading model: {config['visualization_model_path']}")
-    model    = SAC.load(config["visualization_model_path"])
-    env      = gym.make(env_id, render_mode="human")
+    model = SAC.load(config["visualization_model_path"])
+    env   = DummyVecEnv([lambda: gym.make(env_id, render_mode="human")])
+    env   = VecNormalize.load(os.path.join(config['log_dir'], 'vecnormalize.pkl'), env)
+    env.training = False
+    env.norm_reward = False
     extract  = get_extractor(env_id)          # ← pick extractor by env name
 
     # probe keys from one dummy step
-    obs, _ = env.reset()
+    obs = env.reset()
     action, _ = model.predict(obs, deterministic=True)
     env.step(action)
     keys = list(extract(env, action, 0.0).keys())
@@ -272,7 +280,7 @@ def run(config):
     episode_histories = []
 
     for ep in range(n_episodes):
-        obs, _       = env.reset()
+        obs          = env.reset()
         total_reward = 0.0
         step         = 0
         full_history = {k: [] for k in keys}
@@ -282,9 +290,9 @@ def run(config):
         while True:
             t0 = time.perf_counter()
 
-            action, _ = model.predict(obs, deterministic=True)
-            obs, reward, terminated, truncated, _ = env.step(action)
-            total_reward += reward
+            action, _  = model.predict(obs, deterministic=True)
+            obs, reward, done, _ = env.step(action)
+            total_reward += reward[0]
             step         += 1
 
             m = extract(env, action, total_reward)   # ← use selected extractor
@@ -301,7 +309,7 @@ def run(config):
             if sleep_for > 0:
                 time.sleep(sleep_for)
 
-            if terminated or truncated:
+            if done:
                 break
 
         print(f"  Episode {ep + 1}: {step} steps | reward = {total_reward:.1f}")
