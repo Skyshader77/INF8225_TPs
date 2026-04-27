@@ -5,6 +5,7 @@ total_timesteps: 750_000
 learning_start: 25_000
 n_envs: 6
 retrain: False
+normalize: False
 eval_freq: 25_000
 n_eval_episodes: 3
 log_interval: 4

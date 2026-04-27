@@ -79,10 +79,12 @@ def main():
         [make_train_env(config['env']) for _ in range (config['n_envs'])],
         start_method="forkserver",
     )
-    train_env = VecNormalize(train_env, norm_obs=True, norm_reward=False, clip_obs=10.0)
+    if config['normalize']:
+        train_env = VecNormalize(train_env, norm_obs=True, norm_reward=False, clip_obs=10.0)
 
     eval_env  = DummyVecEnv([make_eval_env(config['env'])])
-    eval_env = VecNormalize(eval_env, norm_obs=True, norm_reward=False, clip_obs=10.0, training=False)
+    if config['normalize']:
+        eval_env = VecNormalize(eval_env, norm_obs=True, norm_reward=False, clip_obs=10.0, training=False)
 
     # ── Callbacks ─────────────────────────────────────────────────────────────
     train_cb = TrainRewardCallback(writer=writer, verbose=0)
@@ -102,10 +104,11 @@ def main():
     # ── Model ─────────────────────────────────────────────────────────────────
     if config['retrain']:
         print(f"Retraining from {model_path}")
-        train_env = VecNormalize.load(os.path.join(config['log_dir'], 'vecnormalize.pkl'), train_env)
+        if config['normalize']:
+            train_env = VecNormalize.load(os.path.join(config['log_dir'], 'vecnormalize.pkl'), train_env)
         model = SAC.load(model_path, env=train_env)
     else:
-        print(f"Training from scratch")
+        print(f'Training from scratch')
         model = SAC(
             "MlpPolicy",
             train_env,
@@ -133,14 +136,15 @@ def main():
 
     writer.close()
     model.save(model_path)
-    train_env.save(os.path.join(config['log_dir'], 'vecnormalize.pkl'))
+    if config['normalize']:
+        train_env.save(os.path.join(config['log_dir'], 'vecnormalize.pkl'))
     print(f"\nModel saved to {model_path}.zip")
 
     # ── Post-training matplotlib plots ────────────────────────────────────────
     save_reward_plots(train_cb, eval_cb, config['env'], plot_dir)
 
     # ── Visual demo with the trained model ─────────────────────────────────
-    run_demo(model_path, config['env'], config['log_dir'])
+    run_demo(model_path, config['env'], config['log_dir'], config['normalize'])
 
     train_env.close()
     eval_env.close()
@@ -148,7 +152,7 @@ def main():
 # ─────────────────────────────────────────────────────────────────────────────
 # Demo: render a few episodes with the trained model
 # ─────────────────────────────────────────────────────────────────────────────
-def run_demo(model_path: str, env_name: str, log_dir: str, n_episodes: int = 3):
+def run_demo(model_path: str, env_name: str, log_dir: str, normalize: bool, n_episodes: int = 3):
     if not os.path.exists(model_path + ".zip"):
         print("Model not found - skipping demo.")
         return
@@ -156,9 +160,10 @@ def run_demo(model_path: str, env_name: str, log_dir: str, n_episodes: int = 3):
     print(f"\nRunning {n_episodes} demo episodes with best model ...")
     model = SAC.load(model_path)
     env   = DummyVecEnv([lambda: gym.make(env_name, render_mode="human")])
-    env   = VecNormalize.load(os.path.join(log_dir, 'vecnormalize.pkl'), env)
-    env.training = False
-    env.norm_reward = False
+    if normalize:
+        env   = VecNormalize.load(os.path.join(log_dir, 'vecnormalize.pkl'), env)
+        env.training = False
+        env.norm_reward = False
 
     for ep in range(n_episodes):
         obs = env.reset()

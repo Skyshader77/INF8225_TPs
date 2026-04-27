@@ -14,8 +14,10 @@ PLOT_WINDOW = 500
 PLOT_EVERY  = 60
 
 def extract_metrics_locomotion(env, action, cumulative_reward):
-
-    env = env.venv.envs[0].unwrapped
+    if isinstance(env, VecNormalize):
+        env = env.venv.envs[0].unwrapped
+    else:
+        env = env.envs[0].unwrapped
 
     d    = env.unwrapped.data
     m    = env.unwrapped.model
@@ -34,6 +36,11 @@ def extract_metrics_locomotion(env, action, cumulative_reward):
     }
 
 def extract_metrics_pendulum(env, action, cumulative_reward):
+    if isinstance(env, VecNormalize):
+        env = env.venv.envs[0].unwrapped
+    else:
+        env = env.envs[0].unwrapped
+
     d = env.unwrapped.data
 
     pole1_angle  = float(d.qpos[1])
@@ -264,9 +271,10 @@ def run(config):
     print(f"Loading model: {config['visualization_model_path']}")
     model = SAC.load(config["visualization_model_path"])
     env   = DummyVecEnv([lambda: gym.make(env_id, render_mode="human")])
-    env   = VecNormalize.load(os.path.join(config['log_dir'], 'vecnormalize.pkl'), env)
-    env.training = False
-    env.norm_reward = False
+    if config['normalize']:
+        env   = VecNormalize.load(os.path.join(config['log_dir'], 'vecnormalize.pkl'), env)
+        env.training = False
+        env.norm_reward = False
     extract  = get_extractor(env_id)          # ← pick extractor by env name
 
     # probe keys from one dummy step
