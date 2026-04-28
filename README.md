@@ -12,23 +12,26 @@ We evaluate SAC on a range of simulated robotics tasks and study:
 
 ## Features
 
-SAC training and evaluation using the StableBaseline3 library
-Support for the MuJoCo environments
-Optional enhancements:
-Observation normalization
-Hindsight Experience Replay (HER)
-Logging and visualization of training performance
+- SAC training and evaluation using the StableBaseline3 library
+- Support for the MuJoCo environments
+- Optional enhancements:
+- Observation normalization
+- Hindsight Experience Replay (HER)
+- Logging and visualization of training performance
 
 ## Project Structure
+```
 .
 ├── src/                # Core implementation (SAC, training loop, utilities)
 ├── inf8225Project/     # Pixi environment
 └── README.md
+```
 
-## Installation
-Requirements
-Python 3.x
-Pixi
+# Installation
+
+## Requirements
+- Python 3.x
+- Pixi
 
 ## Setup
 
