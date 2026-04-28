@@ -1,5 +1,0 @@
-argparse
-mujoco
-gymnasium[mujoco]
-torch
-tensorboard
