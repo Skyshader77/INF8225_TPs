@@ -23,6 +23,9 @@ We evaluate SAC on a range of simulated robotics tasks and study:
 ```
 .
 ├── src/                # Core implementation (SAC, training loop, utilities)
+│   ├── General/        # Generic training and evaluation scripts with config files
+│   ├── GraphPlotting/  # Graphing utility
+│   └── Pusher/         # Environment specific to pusher, which requires HER
 ├── inf8225Project/     # Pixi environment
 └── README.md
 ```
