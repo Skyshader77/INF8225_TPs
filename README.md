@@ -33,29 +33,39 @@ Pixi
 ## Setup
 
 ### Clone the repository
-```
+
 ```
 git clone git@github.com:Skyshader77/INF8225_Project.git
 cd INF8225_Project
 ```
-```
 
 ### Create environment
+
+```
 cd inf8225Project
 pixi install
+```
 
 ## How to Run
+
 ### Activate environment
+
+```
 cd inf8225Project
 pixi s
+```
 
 ### Training
+```
 cd src/General
 python train.py --config cheetah_config.yaml
+```
 
 ### Evaluation
+```
 cd src/General
 python visualize.py --config cheetah_config.yaml
+```
 
 ## Creators
 
