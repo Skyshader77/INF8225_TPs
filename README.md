@@ -77,5 +77,5 @@ python visualize.py --config cheetah_config.yaml
 
 This project was done in the context of the class INF8225 - I.A.:tech. probabilistes et d'apprentissage during the semester of H26.
 
-Alexandre Nguyen 1631518
-Thierry Champion 2250224
+- Alexandre Nguyen 1631518
+- Thierry Champion 2250224
